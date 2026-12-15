@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F1B2D">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Meter Readings">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Meter Readings</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy: #0F1B2D; --navy-2: #1C2C44; --navy-text: #A9B4C4; --amber: #F2A900;
+    --ground: #F2F3EF; --surface: #fff; --tile: #F6F7F4; --line: #E4E7E0;
+    --ink: #14181F; --muted: #5B6472;
+    --ok-bg: #E5F4EC; --ok: #11663B; --warn-bg: #FDF0DC; --warn: #8A4B00;
+    --bad-bg: #FDECEC; --bad: #A61B1B; --wa: #0F7A40;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.45 Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+  .num, h1, h2, h3 { font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  button, input, select { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+
+  /* Header */
+  .top { background: var(--navy); color: #fff; padding: calc(16px + env(safe-area-inset-top)) 16px 20px; }
+  .brand { display: flex; align-items: center; gap: 8px; max-width: 560px; margin: 0 auto; }
+  .brand svg.logo { width: 40px; height: 40px; flex-shrink: 0; }
+  .brand .t { flex: 1; min-width: 0; }
+  .brand h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand .d { font-size: 12px; color: var(--navy-text); }
+  .icon-btn { width: 44px; height: 44px; border-radius: 12px; background: var(--navy-2); border: 0; color: #DCE3EC; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; cursor: pointer; }
+  .icon-btn:active { background: #26395A; }
+  .icon-btn.spin svg { animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 560px; margin: 16px auto 0; }
+  .stat { background: var(--navy-2); border-radius: 12px; padding: 10px 12px; }
+  .stat span { display: block; font-size: 11px; color: var(--navy-text); }
+  .stat b { font-size: 18px; font-weight: 600; }
+  .stat b.amber { color: var(--amber); }
+
+  main { padding: 16px 16px calc(32px + env(safe-area-inset-bottom)); max-width: 592px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  .banner { background: var(--warn-bg); color: var(--warn); font-size: 13px; padding: 10px 16px; text-align: center; }
+  .loading, .empty { text-align: center; color: var(--muted); padding: 48px 8px; }
+
+  /* Cards */
+  .card { background: var(--surface); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 1px 3px rgba(15, 27, 45, 0.08); }
+  .card.pending { outline: 2px solid var(--acc); outline-offset: -2px; }
+  .card-head { display: flex; align-items: flex-start; gap: 10px; }
+  .dot { width: 10px; height: 10px; border-radius: 5px; background: var(--acc); margin-top: 8px; flex-shrink: 0; }
+  .card-head .t { flex: 1; min-width: 0; }
+  .card h2 { margin: 0; font-size: 19px; font-weight: 600; }
+  .sub { font-size: 13px; color: var(--muted); }
+  .chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 999px; white-space: nowrap; }
+  .chip.ok { background: var(--ok-bg); color: var(--ok); }
+  .chip.warn { background: var(--warn-bg); color: var(--warn); }
+  .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .tile { background: var(--tile); border-radius: 12px; padding: 10px 12px; }
+  .tile span { display: block; font-size: 12px; color: var(--muted); }
+  .tile b { font-size: 18px; font-weight: 500; }
+  .tile.row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .tile.row span { display: inline; font-size: 13px; }
+  .big-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+  .big-row span { display: block; font-size: 12px; color: var(--muted); }
+  .big-row b { font-size: 30px; font-weight: 600; line-height: 1.1; }
+  .big-row .bill { text-align: right; }
+  .big-row .bill b { font-weight: 700; color: var(--acc-text); }
+  .save { font-size: 13px; color: var(--ok); background: #EEF8F2; border-radius: 10px; padding: 8px 12px; }
+  .actions { display: flex; gap: 8px; }
+  .btn { height: 48px; border-radius: 12px; border: 1px solid #D5D9D1; background: #fff; padding: 0 16px; font-weight: 600; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; color: var(--ink); cursor: pointer; }
+  .btn.primary { background: var(--acc, var(--navy)); border-color: transparent; color: #fff; }
+  .btn.wa { background: var(--wa); border-color: transparent; color: #fff; flex: 1; }
+  .btn.square { width: 48px; padding: 0; flex-shrink: 0; }
+  .btn.ghost { border-style: dashed; color: #33505A; font-weight: 500; }
+  .btn.block { width: 100%; }
+  .btn:disabled { opacity: 0.6; }
+  .btn:active { transform: translateY(1px); }
+  .meta { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
+  .link { background: none; border: 0; padding: 8px 0; color: var(--acc-text); font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: underline; }
+
+  /* Entry */
+  .entry { display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+  .field input, .field select { height: 48px; border-radius: 12px; border: 1px solid #C9CEC4; padding: 0 14px; font-size: 16px; font-weight: 500; background: #fff; width: 100%; }
+  .field input.big { height: 56px; font-size: 24px; font-weight: 600; border: 2px solid var(--acc); }
+  .field input:focus, .field select:focus { outline: 3px solid color-mix(in srgb, var(--acc, #0E7C7B) 25%, transparent); outline-offset: 1px; }
+  .preview { background: var(--acc-bg); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #33414A; }
+  .preview.bad { background: var(--bad-bg); color: var(--bad); }
+  .pv-label { font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--acc-text); }
+  .pv-row { display: flex; justify-content: space-between; align-items: baseline; }
+  .pv-row b { font-size: 22px; font-weight: 600; color: var(--ink); }
+  .pv-note { font-size: 12px; }
+  .warnbox { display: flex; gap: 10px; background: #FFF4E5; border: 1px solid #F5C98B; border-radius: 12px; padding: 10px 12px; font-size: 13px; color: #6E3C00; }
+  .warnbox svg { flex-shrink: 0; margin-top: 1px; }
+  .note { font-size: 13px; color: var(--muted); }
+
+  details.hist summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); padding: 4px 0; }
+  .hist svg { width: 100%; height: auto; display: block; margin: 8px 0; }
+  .hist table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .hist td, .hist th { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: right; }
+  .hist th { color: var(--muted); font-weight: 500; }
+  .hist td:first-child, .hist th:first-child { text-align: left; }
+
+  /* Dialog */
+  dialog { border: 0; border-radius: 20px; padding: 0; width: min(440px, calc(100vw - 24px)); max-height: calc(100vh - 48px); color: var(--ink); }
+  dialog::backdrop { background: rgba(15, 27, 45, 0.55); }
+  dialog form { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+  dialog h3 { margin: 0; font-size: 20px; }
+  .sum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .dlg-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+  .dlg-actions .btn { flex: 1; }
+  fieldset { border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+  legend { font-weight: 700; padding: 0 6px; font-family: 'Space Grotesk', sans-serif; }
+  .grid3 { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.3fr); gap: 8px; }
+  .grid3 .field input, .grid3 .field select { padding: 0 8px; }
+  .grid3 .field input[type=time] { font-size: 14px; padding: 0 6px; }
+
+  .toast { position: fixed; left: 16px; right: 16px; bottom: calc(20px + env(safe-area-inset-bottom)); max-width: 528px; margin: 0 auto; padding: 14px 16px; border-radius: 12px; font-size: 14px; text-align: center; color: #fff; background: #11663B; z-index: 20; opacity: 0; transform: translateY(12px); transition: 0.2s; pointer-events: none; }
+  .toast.show { opacity: 1; transform: none; }
+  .toast.err { background: var(--bad); }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#16263D"/><path d="M116 330a140 140 0 1 1 280 0" fill="none" stroke="#2C3E57" stroke-width="34" stroke-linecap="round"/><path d="M116 330a140 140 0 0 1 211-121" fill="none" stroke="#2BB3A8" stroke-width="34" stroke-linecap="round"/><path d="M276 150 206 278h48l-22 96 78-136h-50z" fill="#F2A900"/></svg>
+    <div class="t"><h1>Meter Readings</h1><div class="d" id="today"></div></div>
+    <button class="icon-btn" id="refreshBtn" data-act="refresh" aria-label="Refresh"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg></button>
+    <a class="icon-btn" id="sheetBtn" href="#" target="_blank" rel="noopener" aria-label="Open Google Sheet"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg></a>
+    <button class="icon-btn" data-act="settings" aria-label="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+  <div class="stats" id="stats"></div>
+</header>
+<div class="banner" id="banner" hidden></div>
+<main id="main"><div class="loading">Loading meter data…</div></main>
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+
+// ---------- config & storage ----------
+const KEY_CFG = 'mr.cfg', KEY_CACHE = 'mr.cache';
+const THEME = {
+  upper: { acc: '#C2560F', text: '#A34709', bg: '#FBEDE3' },
+  lower: { acc: '#0E7C7B', text: '#0A5C5B', bg: '#E6F3F2' }
+};
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } }
+};
+let cfg = store.get(KEY_CFG) || { apiUrl: '', token: '' };
+let data = null;            // { sheetUrl, meters: [...] }
+let lastLoad = 0;
+const ui = { open: {}, vals: {}, busy: {}, fix: {}, fixVal: {}, hist: {} };
+
+// ---------- helpers ----------
+const $ = (s) => document.querySelector(s);
+const DAY = 864e5;
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n, d = 1) => (n === null || n === undefined || isNaN(n)) ? '—' : Number(n).toLocaleString('en-IN', { maximumFractionDigits: d });
+const money = (n) => '₹' + fmt(Math.round(n), 0);
+const round2 = (n) => Math.round(n * 100) / 100;
+const ordinal = (n) => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const fmtDate = (d) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+const fmtClock = (d) => d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+const fmtTime = (t) => { const [h, m] = String(t || '09:00').split(':').map(Number); return fmtClock(new Date(2000, 0, 1, h || 0, m || 0)); };
+function parseNum(s) {
+  const t = String(s ?? '').replace(/,/g, '').trim();
+  if (!t) return null;
+  const n = Number(t);
+  return isNaN(n) ? null : n;
+}
+const meter = (k) => data.meters.find((m) => m.key === k);
+const lastEntry = (m) => m.history.length ? m.history[m.history.length - 1] : null;
+const prevEntry = (m) => m.history.length > 1 ? m.history[m.history.length - 2] : null;
+const theme = (k) => THEME[k] || THEME.lower;
+
+const ICON = {
+  check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>',
+  clock: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  chat: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/></svg>',
+  copy: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg>',
+  list: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
+  warn: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3zM12 10v4M12 17h.01"/></svg>'
+};
+
+// ---------- reading cycle (based on the reminder day) ----------
+function cycle(m) {
+  const today = startOfDay(new Date()), d = m.reminderDay;
+  let start = new Date(today.getFullYear(), today.getMonth(), d);
+  if (today < start) start = new Date(today.getFullYear(), today.getMonth() - 1, d);
+  const grace = new Date(start.getTime() - 7 * DAY);   // a reading up to a week early counts
+  const last = lastEntry(m);
+  const lastDate = last && last.date ? new Date(last.date) : null;
+  const next = new Date(start.getFullYear(), start.getMonth() + 1, d);
+  if (lastDate && lastDate >= grace) return { state: 'done', next };
+  const late = Math.round((today - start) / DAY);
+  return { state: late === 0 ? 'due' : 'late', late, start };
+}
+
+// ---------- typo guard (same rules as the server) ----------
+function guard(m, units, checkDays) {
+  const w = [], avg = m.avgUnits || 0;
+  if (avg > 0 && units > avg * 3) w.push(`${fmt(units)} units is ${Math.round(units / avg)}× the recent average of ${fmt(avg)}. Check the decimal point.`);
+  else if (avg > 0 && units < avg * 0.2) w.push(`${fmt(units)} units is much lower than the recent average of ${fmt(avg)}.`);
+  else if (!avg && units > 3000) w.push(`${fmt(units)} units is unusually high for one month.`);
+  if (checkDays) {
+    const l = lastEntry(m);
+    if (l && l.date) {
+      const days = Math.floor((Date.now() - new Date(l.date)) / DAY);
+      if (days < 20) w.push(`The last reading was only ${days} day${days === 1 ? '' : 's'} ago (${l.dateText}).`);
+    }
+  }
+  return w;
+}
+const warnHTML = (list) => list.map((x) => `<div class="warnbox">${ICON.warn}<span>${esc(x)}</span></div>`).join('');
+
+// ---------- API ----------
+async function api(action, payload = {}) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 30000);
+  let res;
+  try {
+    res = await fetch(cfg.apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // avoids a CORS pre-flight
+      body: JSON.stringify(Object.assign({ action, token: cfg.token }, payload)),
+      signal: ctrl.signal
+    });
+  } catch (e) {
+    throw new Error(navigator.onLine ? 'Could not reach the server.' : 'You are offline.');
+  } finally {
+    clearTimeout(timer);
+  }
+  let j;
+  try { j = await res.json(); } catch (e) { throw new Error('Unexpected reply from the server. Check the web app URL.'); }
+  if (!j.ok) { const e = new Error(j.error || 'Something went wrong.'); e.code = j.code; e.details = j.details; throw e; }
+  return j.data;
+}
+
+function replaceMeter(s) {
+  data.meters = data.meters.map((m) => (m.key === s.key ? s : m));
+  store.set(KEY_CACHE, data);
+}
+
+// ---------- loading ----------
+async function load() {
+  if (!cfg.apiUrl || !cfg.token) { showSetup(); return; }
+  const btn = $('#refreshBtn');
+  btn.classList.add('spin');
+  if (!data) {
+    const cached = store.get(KEY_CACHE);
+    if (cached && cached.meters) { data = cached; render(); }
+  }
+  try {
+    data = await api('dashboard');
+    lastLoad = Date.now();
+    store.set(KEY_CACHE, data);
+    banner('');
+    render();
+  } catch (e) {
+    if (e.code === 'AUTH') { showSetup('The API token was not accepted. Paste it again.'); return; }
+    if (data) banner(e.message + ' Showing the last saved data.');
+    else $('#main').innerHTML = `<div class="empty"><p>${esc(e.message)}</p><p><button class="btn" data-act="refresh">Try again</button> <button class="btn" data-act="setup">Connection settings</button></p></div>`;
+  } finally {
+    btn.classList.remove('spin');
+  }
+}
+
+function banner(msg) { const b = $('#banner'); b.textContent = msg; b.hidden = !msg; }
+
+let toastTimer;
+function toast(msg, isError) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (isError ? ' err' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = 'toast'; }, isError ? 6000 : 3500);
+}
+
+// ---------- rendering ----------
+function render() {
+  if (!data) return;
+  $('#sheetBtn').href = data.sheetUrl || '#';
+  renderStats();
+  $('#main').innerHTML = data.meters.map(cardHTML).join('');
+  data.meters.forEach((m) => updatePreview(m.key));
+}
+
+function renderStats() {
+  const now = new Date();
+  let units = 0, billed = 0, pending = 0;
+  data.meters.forEach((m) => {
+    m.history.forEach((h) => {
+      if (!h.date) return;
+      const d = new Date(h.date);
+      if (d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear()) { units += h.units; billed += h.bill; }
+    });
+    if (cycle(m).state !== 'done') pending++;
+  });
+  const mon = now.toLocaleDateString('en-IN', { month: 'short' });
+  $('#stats').innerHTML =
+    `<div class="stat"><span>Units (${mon})</span><b class="num">${fmt(units)}</b></div>` +
+    `<div class="stat"><span>Billed (${mon})</span><b class="num">${money(billed)}</b></div>` +
+    `<div class="stat"><span>Pending</span><b class="num ${pending ? 'amber' : ''}">${pending ? pending + ' meter' + (pending > 1 ? 's' : '') : 'All done'}</b></div>`;
+}
+
+function cardHTML(m) {
+  const k = m.key, th = theme(k), c = cycle(m), last = lastEntry(m), prev = prevEntry(m);
+  const open = ui.open[k] ?? (c.state !== 'done');
+  const v = ui.vals[k] || {};
+  const chip = c.state === 'done'
+    ? `<span class="chip ok">${ICON.check}Recorded</span>`
+    : `<span class="chip warn">${ICON.clock}${c.state === 'due' ? 'Due today' : c.late + ' day' + (c.late === 1 ? '' : 's') + ' late'}</span>`;
+  const savings = m.unitsConsumed > 0 && m.msebBill > m.ourBill
+    ? `<div class="save">MSEB rate would be ${money(m.msebBill)} — ${esc(m.tenant)} saves ${money(m.msebBill - m.ourBill)}</div>` : '';
+  const sent = last && last.sent ? new Date(last.sent) : null;
+  const sentLine = !last ? 'No readings yet' : sent ? `Bill sent ${fmtDate(sent)}, ${fmtClock(sent)}` : 'Bill not sent yet';
+  const nextLine = c.state === 'done' ? `Next: ${fmtDate(c.next)}, ${fmtTime(m.reminderTime)}` : `Due since ${fmtDate(c.start)}`;
+  const busy = !!ui.busy[k];
+
+  return `<section class="card ${c.state !== 'done' ? 'pending' : ''}" style="--acc:${th.acc};--acc-text:${th.text};--acc-bg:${th.bg}">
+  <div class="card-head">
+    <div class="dot"></div>
+    <div class="t"><h2>${esc(m.label)}</h2><div class="sub">${esc(m.tenant)} · reminder on the ${ordinal(m.reminderDay)}</div></div>
+    ${chip}
+  </div>
+  <div class="two">
+    <div class="tile"><span>Previous${prev ? ' · ' + esc(prev.dateText) : ''}</span><b class="num">${fmt(m.previousReading)}</b></div>
+    <div class="tile"><span>Current${last ? ' · ' + esc(last.dateText) : ''}</span><b class="num">${fmt(m.currentReading)}</b></div>
+  </div>
+  <div class="big-row">
+    <div><span>Units used</span><b class="num">${fmt(m.unitsConsumed)}</b></div>
+    <div class="bill"><span>Bill @ ₹${fmt(m.rate, 2)}/unit</span><b class="num">${money(m.ourBill)}</b></div>
+  </div>
+  ${savings}
+  <div class="actions">
+    <a class="btn wa" href="${esc(waLink(m))}" target="_blank" rel="noopener" data-act="sent" data-key="${k}">${ICON.chat}Send to ${esc(m.tenant)}</a>
+    <button class="btn square" data-act="copy" data-key="${k}" aria-label="Copy bill message">${ICON.copy}</button>
+    <a class="btn square" href="${esc(m.logUrl)}" target="_blank" rel="noopener" aria-label="Open ${esc(m.label)} log">${ICON.list}</a>
+  </div>
+  <div class="meta"><span>${sentLine}</span><span>${nextLine}</span></div>
+
+  <div class="entry" ${open ? '' : 'hidden'}>
+    <div class="tile row"><span>Last reading${last ? ' · ' + esc(last.dateText) : ''}</span><b class="num">${fmt(m.currentReading)} kWh</b></div>
+    ${m.needsBaseline ? `<div class="warnbox">${ICON.warn}<span>No starting reading yet. Enter the meter reading from the start of this period first.</span></div>
+    <label class="field">Starting reading (kWh)<input class="num" inputmode="decimal" autocomplete="off" data-live="prev" data-key="${k}" value="${esc(v.prev || '')}"></label>` : ''}
+    <label class="field">New reading (kWh)<input class="num big" inputmode="decimal" autocomplete="off" data-live="cur" data-key="${k}" value="${esc(v.cur || '')}" placeholder="Type the meter reading"></label>
+    <div class="preview" id="pv-${k}"></div>
+    <button class="btn primary block" data-act="review" data-key="${k}" ${busy ? 'disabled' : ''}>${busy ? 'Saving…' : 'Review &amp; save reading'}</button>
+  </div>
+  <button class="btn ghost block" data-act="toggle" data-key="${k}">${open ? 'Hide reading entry' : 'Enter new reading'}</button>
+
+  ${last ? fixHTML(m) : ''}
+  ${historyHTML(m)}
+</section>`;
+}
+
+function fixHTML(m) {
+  const k = m.key;
+  if (!ui.fix[k]) return `<div><button class="link" data-act="fixOpen" data-key="${k}">Fix last reading (${fmt(m.currentReading)})</button></div>`;
+  return `<div class="entry">
+    <label class="field">Correct reading for ${esc(lastEntry(m).dateText)} (was ${fmt(m.currentReading)})
+      <input class="num" inputmode="decimal" autocomplete="off" data-fix data-key="${k}" value="${esc(ui.fixVal[k] || '')}"></label>
+    <div class="actions"><button class="btn" style="flex:1" data-act="fixCancel" data-key="${k}">Cancel</button><button class="btn primary" style="flex:1" data-act="fixSave" data-key="${k}">Save correction</button></div>
+  </div>`;
+}
+
+function historyHTML(m) {
+  const h = m.history.filter((x) => x.units > 0);
+  if (!h.length) return '';
+  const th = theme(m.key), max = Math.max(...h.map((x) => x.units)), n = h.length;
+  const W = 320, H = 96, gap = 6, bw = (W - gap * (n - 1)) / n;
+  const bars = h.map((x, i) => {
+    const bh = Math.max(2, (x.units / max) * (H - 22));
+    const label = x.date ? new Date(x.date).toLocaleDateString('en-IN', { month: 'short' }) : '';
+    const xPos = i * (bw + gap);
+    return `<rect x="${xPos.toFixed(1)}" y="${(H - 16 - bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="${th.acc}"><title>${esc(x.dateText)}: ${fmt(x.units)} units</title></rect>` +
+      `<text x="${(xPos + bw / 2).toFixed(1)}" y="${H - 3}" font-size="10" text-anchor="middle" fill="#5B6472">${label}</text>`;
+  }).join('');
+  const rows = m.history.slice().reverse().map((x) =>
+    `<tr><td>${esc(x.dateText)}</td><td class="num">${fmt(x.cur)}</td><td class="num">${fmt(x.units)}</td><td class="num">${money(x.bill)}</td></tr>`).join('');
+  return `<details class="hist" data-key="${m.key}" ${ui.hist[m.key] ? 'open' : ''}>
+    <summary>History (last ${m.history.length})</summary>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Units per reading">${bars}</svg>
+    <table><thead><tr><th>Date</th><th>Reading</th><th>Units</th><th>Bill</th></tr></thead><tbody>${rows}</tbody></table>
+  </details>`;
+}
+
+function updatePreview(k) {
+  const el = document.getElementById('pv-' + k);
+  if (!el) return;
+  const m = meter(k), v = ui.vals[k] || {};
+  const cur = parseNum(v.cur), base = m.needsBaseline ? parseNum(v.prev) : m.currentReading;
+  el.className = 'preview';
+  if (cur === null) { el.innerHTML = '<span class="pv-note">Type the reading to see units and bill.</span>'; return; }
+  if (base === null) { el.innerHTML = '<span class="pv-note">Enter the starting reading first.</span>'; return; }
+  if (cur <= base) { el.className = 'preview bad'; el.textContent = `Must be higher than the last reading (${fmt(base)}).`; return; }
+  const units = round2(cur - base), w = guard(m, units, true);
+  el.innerHTML = `<span class="pv-label">Live preview</span>
+    <div class="pv-row"><span>Units</span><b class="num">${fmt(units)}</b></div>
+    <div class="pv-row"><span>Bill</span><b class="num">${money(units * m.rate)}</b></div>` +
+    (w.length ? warnHTML(w) : (m.avgUnits ? `<span class="pv-note">Within normal range (recent average ${fmt(m.avgUnits)} units)</span>` : ''));
+}
+
+// ---------- WhatsApp message ----------
+function waMessage(m) {
+  const last = lastEntry(m), prev = prevEntry(m);
+  const lines = [
+    `⚡ Electricity bill — ${m.label}`,
+    `Hi ${m.tenant},`,
+    '',
+    `Previous reading: ${fmt(m.previousReading)} kWh${prev ? ` (${prev.dateText})` : ''}`,
+    `Current reading: ${fmt(m.currentReading)} kWh${last ? ` (${last.dateText})` : ''}`,
+    `Units used: ${fmt(m.unitsConsumed)}`,
+    `Rate: ₹${fmt(m.rate, 2)} per unit`,
+    `*Amount due: ${money(m.ourBill)}*`
+  ];
+  if (m.msebBill > m.ourBill && m.unitsConsumed > 0) {
+    lines.push('', `At MSEB rates this would be ${money(m.msebBill)}, so you save ${money(m.msebBill - m.ourBill)}.`);
+  }
+  lines.push('', 'Thank you!');
+  return lines.join('\n');
+}
+const waLink = (m) => `https://wa.me/${m.whatsapp || ''}?text=${encodeURIComponent(waMessage(m))}`;
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } finally { ta.remove(); }
+  }
+  toast('Copied. Paste it into WhatsApp.');
+}
+
+// ---------- dialog ----------
+function openDialog(html, onClose) {
+  const dlg = $('#dlg');
+  $('#dlgForm').innerHTML = html;
+  dlg.returnValue = '';
+  dlg.onclose = () => onClose && onClose(dlg.returnValue);
+  dlg.showModal();
+}
+const closeDialog = () => { const d = $('#dlg'); if (d.open) d.close('x'); };
+
+// ---------- actions ----------
+function review(k) {
+  const m = meter(k), v = ui.vals[k] || {};
+  const cur = parseNum(v.cur), base = m.needsBaseline ? parseNum(v.prev) : m.currentReading;
+  if (cur === null) return toast('Enter the new reading first.', true);
+  if (base === null) return toast('Enter the starting reading first.', true);
+  if (cur <= base) return toast(`The new reading must be higher than ${fmt(base)}.`, true);
+  const units = round2(cur - base), w = guard(m, units, true), th = theme(k);
+  openDialog(`<h3>Save ${esc(m.label)} reading?</h3>
+    <div class="sum">
+      <div class="tile"><span>Last reading</span><b class="num">${fmt(base)}</b></div>
+      <div class="tile"><span>New reading</span><b class="num">${fmt(cur)}</b></div>
+      <div class="tile"><span>Units</span><b class="num">${fmt(units)}</b></div>
+      <div class="tile"><span>Bill @ ₹${fmt(m.rate, 2)}</span><b class="num">${money(units * m.rate)}</b></div>
+    </div>
+    ${warnHTML(w)}
+    <div class="dlg-actions" style="--acc:${th.acc}">
+      <button class="btn" value="cancel">Edit</button>
+      <button class="btn primary" value="ok">${w.length ? 'Save anyway' : 'Save'}</button>
+    </div>`, (ret) => { if (ret === 'ok') save(k, cur, m.needsBaseline ? base : null); });
+}
+
+async function save(k, cur, prev) {
+  ui.busy[k] = true; render();
+  try {
+    const s = await api('submit', { meter: k, current: cur, previous: prev, force: true });
+    replaceMeter(s);
+    ui.vals[k] = {}; ui.open[k] = false; ui.busy[k] = false;
+    render();
+    toast(`${s.label} reading saved.`);
+    askToSend(s);
+  } catch (e) {
+    ui.busy[k] = false; render();
+    toast(e.message, true);
+  }
+}
+
+function askToSend(m) {
+  openDialog(`<h3>Send the bill to ${esc(m.tenant)}?</h3>
+    <p style="margin:0">${fmt(m.unitsConsumed)} units · <b>${money(m.ourBill)}</b></p>
+    <div class="dlg-actions">
+      <button class="btn" value="later">Later</button>
+      <a class="btn wa" href="${esc(waLink(m))}" target="_blank" rel="noopener" data-act="sent" data-key="${m.key}">${ICON.chat}Send now</a>
+    </div>`);
+}
+
+async function markSent(k) {
+  const m = meter(k), last = lastEntry(m);
+  if (!last) return;
+  last.sent = new Date().toISOString();
+  store.set(KEY_CACHE, data);
+  setTimeout(render, 300);
+  try { replaceMeter(await api('markSent', { meter: k })); render(); }
+  catch (e) { toast('Could not mark the bill as sent: ' + e.message, true); }
+}
+
+function saveFix(k) {
+  const m = meter(k), val = parseNum(ui.fixVal[k]);
+  if (val === null) return toast('Enter the corrected reading.', true);
+  if (val <= m.previousReading) return toast(`It must be higher than the previous reading (${fmt(m.previousReading)}).`, true);
+  const units = round2(val - m.previousReading), w = guard(m, units, false), th = theme(k);
+  openDialog(`<h3>Correct ${esc(m.label)}?</h3>
+    <div class="sum">
+      <div class="tile"><span>Was</span><b class="num">${fmt(m.currentReading)}</b></div>
+      <div class="tile"><span>Correct to</span><b class="num">${fmt(val)}</b></div>
+      <div class="tile"><span>Units</span><b class="num">${fmt(units)}</b></div>
+      <div class="tile"><span>Bill</span><b class="num">${money(units * m.rate)}</b></div>
+    </div>
+    ${warnHTML(w)}
+    <p class="note" style="margin:0">The log keeps a note of the old value.</p>
+    <div class="dlg-actions" style="--acc:${th.acc}"><button class="btn" value="cancel">Back</button><button class="btn primary" value="ok">Save correction</button></div>`,
+  async (ret) => {
+    if (ret !== 'ok') return;
+    try {
+      replaceMeter(await api('correct', { meter: k, current: val, force: true }));
+      ui.fix[k] = false; ui.fixVal[k] = '';
+      render();
+      toast('Last reading corrected.');
+    } catch (e) { toast(e.message, true); }
+  });
+}
+
+function openSettings() {
+  if (!data) return showSetup();
+  const days = (sel) => Array.from({ length: 28 }, (_, i) => `<option value="${i + 1}" ${i + 1 === sel ? 'selected' : ''}>${ordinal(i + 1)}</option>`).join('');
+  const sets = data.meters.map((m) => `<fieldset data-key="${m.key}"><legend>${esc(m.label)}</legend>
+      <label class="field">Tenant name<input name="tenant" value="${esc(m.tenant)}" autocomplete="off"></label>
+      <label class="field">WhatsApp number<input name="whatsapp" inputmode="tel" placeholder="91XXXXXXXXXX" value="${esc(m.whatsapp)}" autocomplete="off"></label>
+      <div class="grid3">
+        <label class="field">₹ / unit<input name="rate" inputmode="decimal" value="${esc(m.rate)}"></label>
+        <label class="field">Reminder<select name="reminderDay">${days(m.reminderDay)}</select></label>
+        <label class="field">Time<input type="time" name="reminderTime" value="${esc(m.reminderTime)}"></label>
+      </div>
+    </fieldset>`).join('');
+  openDialog(`<h3>Settings</h3>
+    <p class="note" style="margin:0">Each month on the reminder day, Google Calendar shows a notification on your phone to take that reading.</p>
+    ${sets}
+    <div class="dlg-actions">
+      <button class="btn" value="setup">Connection</button>
+      <button class="btn" value="cancel">Cancel</button>
+      <button class="btn primary" value="ok" style="--acc:#0F1B2D">Save</button>
+    </div>`, async (ret) => {
+    if (ret === 'setup') return showSetup();
+    if (ret !== 'ok') return;
+    const meters = [...document.querySelectorAll('#dlgForm fieldset')].map((f) => ({
+      key: f.dataset.key,
+      tenant: f.querySelector('[name=tenant]').value.trim(),
+      whatsapp: f.querySelector('[name=whatsapp]').value.replace(/\D/g, ''),
+      rate: f.querySelector('[name=rate]').value,
+      reminderDay: f.querySelector('[name=reminderDay]').value,
+      reminderTime: f.querySelector('[name=reminderTime]').value || '09:00'
+    }));
+    toast('Saving settings…');
+    try {
+      data = await api('saveSettings', { meters, appUrl: location.href.split('#')[0] });
+      store.set(KEY_CACHE, data);
+      render();
+      toast('Settings saved. Calendar reminders updated.');
+    } catch (e) { toast(e.message, true); }
+  });
+}
+
+function showSetup(msg) {
+  closeDialog();
+  $('#stats').innerHTML = '';
+  $('#main').innerHTML = `<section class="card" style="--acc:#0F1B2D">
+    <h2>Connect to your sheet</h2>
+    <p class="note" style="margin:0">Paste the two values from the setup guide. They are stored only on this device.</p>
+    ${msg ? `<div class="warnbox">${ICON.warn}<span>${esc(msg)}</span></div>` : ''}
+    <label class="field">Apps Script web app URL<input id="setUrl" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(cfg.apiUrl)}"></label>
+    <label class="field">API token<input id="setToken" autocomplete="off" spellcheck="false" value="${esc(cfg.token)}"></label>
+    <button class="btn primary block" data-act="connect">Connect</button>
+    ${data ? '<button class="btn block" data-act="refresh">Cancel</button>' : ''}
+  </section>`;
+}
+
+function connect() {
+  const url = $('#setUrl').value.trim(), token = $('#setToken').value.trim();
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(url)) return toast('The URL should start with https://script.google.com/macros/s/ and end with /exec', true);
+  if (!token) return toast('Paste the API token.', true);
+  cfg = { apiUrl: url, token };
+  store.set(KEY_CFG, cfg);
+  data = null;
+  $('#main').innerHTML = '<div class="loading">Connecting…</div>';
+  load();
+}
+
+// ---------- events ----------
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const k = el.dataset.key, act = el.dataset.act;
+  switch (act) {
+    case 'refresh': load(); break;
+    case 'setup': showSetup(); break;
+    case 'connect': connect(); break;
+    case 'settings': openSettings(); break;
+    case 'toggle': ui.open[k] = !(ui.open[k] ?? (cycle(meter(k)).state !== 'done')); render(); break;
+    case 'review': review(k); break;
+    case 'copy': copyText(waMessage(meter(k))); break;
+    case 'sent': markSent(k); closeDialog(); break;   // the link itself opens WhatsApp
+    case 'fixOpen': ui.fix[k] = true; render(); break;
+    case 'fixCancel': ui.fix[k] = false; ui.fixVal[k] = ''; render(); break;
+    case 'fixSave': saveFix(k); break;
+  }
+});
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.dataset.live) { ui.vals[t.dataset.key] = Object.assign({}, ui.vals[t.dataset.key], { [t.dataset.live]: t.value }); updatePreview(t.dataset.key); }
+  else if (t.hasAttribute('data-fix')) ui.fixVal[t.dataset.key] = t.value;
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.dataset && e.target.dataset.live === 'cur') { e.preventDefault(); review(e.target.dataset.key); }
+});
+document.addEventListener('toggle', (e) => {
+  if (e.target.matches && e.target.matches('details[data-key]')) ui.hist[e.target.dataset.key] = e.target.open;
+}, true);
+// Refresh when the app comes back to the foreground after a while
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && data && Date.now() - lastLoad > 5 * 60000) load();
+});
+
+// ---------- start ----------
+$('#today').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+load();
+</script>
+</body>
+</html>
