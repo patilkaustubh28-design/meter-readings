@@ -1,7 +1,7 @@
 // Meter Readings — service worker.
 // Lets the app open instantly (and offline) from the home screen.
 // Network first, so a new version on GitHub Pages shows up on the next launch.
-const CACHE = 'meter-readings-v1';
+const CACHE = 'meter-readings-v2';
 const SHELL = [
   './',
   './index.html',
