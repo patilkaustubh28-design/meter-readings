@@ -424,21 +424,20 @@ function updatePreview(k) {
 // ---------- WhatsApp message ----------
 function waMessage(m) {
   const last = lastEntry(m), prev = prevEntry(m);
-  const lines = [
-    `⚡ Electricity bill — ${m.label}`,
-    `Hi ${m.tenant},`,
+  const dmy = (e) => (e && e.date) ? new Date(e.date).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+  // Bill month = month the period started (previous reading); else the month before the current reading
+  let monthDate = prev && prev.date ? new Date(prev.date) : null;
+  if (!monthDate && last && last.date) { const d = new Date(last.date); monthDate = new Date(d.getFullYear(), d.getMonth() - 1, 1); }
+  const month = monthDate ? monthDate.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '';
+  const withDate = (val, e) => `${fmt(val)} kWh${dmy(e) ? ` (${dmy(e)})` : ''}`;
+  return [
+    `⚡ ${m.tenant}- Electricity Bill${month ? ' - ' + month : ''}`,
     '',
-    `Previous reading: ${fmt(m.previousReading)} kWh${prev ? ` (${prev.dateText})` : ''}`,
-    `Current reading: ${fmt(m.currentReading)} kWh${last ? ` (${last.dateText})` : ''}`,
-    `Units used: ${fmt(m.unitsConsumed)}`,
-    `Rate: ₹${fmt(m.rate, 2)} per unit`,
-    `*Amount due: ${money(m.ourBill)}*`
-  ];
-  if (m.msebBill > m.ourBill && m.unitsConsumed > 0) {
-    lines.push('', `At MSEB rates this would be ${money(m.msebBill)}, so you save ${money(m.msebBill - m.ourBill)}.`);
-  }
-  lines.push('', 'Thank you!');
-  return lines.join('\n');
+    `Previous Reading: ${withDate(m.previousReading, prev)}`,
+    `Current Reading: ${withDate(m.currentReading, last)}`,
+    `Total Units: ${fmt(m.unitsConsumed)}`,
+    `Total Bill: ${money(m.ourBill)}`
+  ].join('\n');
 }
 const waLink = (m) => `https://wa.me/${m.whatsapp || ''}?text=${encodeURIComponent(waMessage(m))}`;
 
